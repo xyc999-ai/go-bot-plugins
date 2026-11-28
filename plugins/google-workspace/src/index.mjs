@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { nativeDirectory, privateJSON, run, interactive, relayRedirect } from './native-cli.mjs'
 export const name='google-workspace'
@@ -59,11 +60,13 @@ export async function authorize(session,directory){
       const cli=interactive('gws',['auth','login','--scopes',scopes[permission].join(',')],{signal:session.signal,acceptURL:u=>u.protocol==='https:'&&u.hostname==='accounts.google.com'&&u.searchParams.has('redirect_uri')})
       try{
         const url=await cli.url, redirect=url.searchParams.get('redirect_uri')
+        // Some gws/yup-oauth2 versions omit state. Bind this browser round trip
+        // here without changing the CLI's redirect URI or token exchange.
+        if(!url.searchParams.get('state'))url.searchParams.set('state',randomBytes(32).toString('base64url'))
         // Validate the generated listener before asking a user to open the URL.
         const local=new URL(redirect)
         if(local.protocol!=='http:'||!['localhost','127.0.0.1','[::1]'].includes(local.hostname)||!local.port)throw new Error('gws did not offer a supported loopback callback.')
-        await session.notify({url:url.href,message:'Sign in to Google in your browser. After consent, copy the complete localhost redirect URL from the address bar, even if that page cannot open.'})
-        const pasted=await Promise.race([session.prompt({kind:'text',message:'First open the authorization link above and approve access in your browser. Then paste the complete Google redirect URL from the address bar.',placeholder:'http://localhost:PORT/callback?state=…&code=…'}),cli.done.then(()=>{throw new Error('The authorization process ended. Start again.')})])
+        const pasted=await Promise.race([session.prompt({kind:'text',loopback:{authorizationUrl:url.href,redirectUri:redirect,state:url.searchParams.get('state')},message:'First open the authorization link above and approve access in your browser. Then paste the complete Google redirect URL from the address bar.',placeholder:'http://localhost:PORT/callback?state=…&code=…'}),cli.done.then(()=>{throw new Error('The authorization process ended. Start again.')})])
         await relayRedirect(pasted,redirect,url.searchParams.get('state'),session.signal)
         await cli.done
       }finally{cli.stop()}

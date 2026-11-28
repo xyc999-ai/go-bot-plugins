@@ -22,8 +22,9 @@ const fakeX=`
 const fs=require('node:fs'),path=require('node:path');const args=process.argv.slice(2),file=path.join(process.env.HOME,'.xurl','auth.yml');
 if(args[0]==='--version'){console.log('xurl test');process.exit(0)}
 if(args[1]==='oauth2'){
+ if(process.env.REDIRECT_URI!=='http://localhost:8082/callback')process.exit(7);
  if(process.env.CLIENT_ID!=='project-x-client'||process.env.CLIENT_SECRET!==(process.env.X_TEST_EXPECTED_SECRET||''))process.exit(3);
- const url='https://x.com/i/oauth2/authorize?client_id=project-x-client&redirect_uri='+encodeURIComponent('http://localhost:8080/callback')+'&state=attempt-state&code_challenge=test';
+ const url='https://x.com/i/oauth2/authorize?client_id=project-x-client&redirect_uri='+encodeURIComponent('http://localhost:8082/callback')+'&state=attempt-state&code_challenge=test';
  process.stderr.write(url.slice(0,75));setTimeout(()=>process.stderr.write(url.slice(75)+'\\n'),10);
  let input='';process.stdin.on('data',v=>input+=v);process.stdin.on('end',()=>{
  const value=new URL(input.trim());if(value.searchParams.get('code')!=='accepted'||value.searchParams.get('state')!=='attempt-state')process.exit(4);
@@ -41,11 +42,11 @@ if(args[1]==='login'){
  if(!args.includes('--scopes'))process.exit(2);
  const server=http.createServer((req,res)=>{
  const query=new URL(req.url,'http://localhost').searchParams;
- if(query.get('code')!=='accepted'||query.get('state')!=='attempt-state'){res.writeHead(400);res.end();return}
+ if(query.get('code')!=='accepted'||!query.get('state')){res.writeHead(400);res.end();return}
  fs.writeFileSync(file,JSON.stringify({type:'authorized_user',refresh_token:'native-refresh',client_id:'project-google-client',client_secret:'public-desktop-id'}),{mode:0o600});
  res.end('Done');server.close();
  });
- server.listen(0,'127.0.0.1',()=>console.log('Open this URL: https://accounts.google.com/o/oauth2/v2/auth?client_id=project-google-client&state=attempt-state&redirect_uri='+encodeURIComponent('http://localhost:'+server.address().port+'/callback')));
+ server.listen(0,'127.0.0.1',()=>console.log('Open this URL: https://accounts.google.com/o/oauth2/v2/auth?client_id=project-google-client'+(process.env.GOOGLE_TEST_STATE?'&state='+process.env.GOOGLE_TEST_STATE:'')+'&redirect_uri='+encodeURIComponent('http://localhost:'+server.address().port+'/callback')));
 }else if(args[1]==='status'){
  const grant=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):{};
  console.log(JSON.stringify({auth_method:grant.refresh_token?'oauth2':'none',has_refresh_token:!!grant.refresh_token,token_valid:grant.refresh_token==='native-refresh',user:grant.refresh_token?'alice@example.com':undefined}));
@@ -65,7 +66,7 @@ function session(provider,method='oauth',secret=''){
   if(prompt.message.includes('Google Desktop OAuth client JSON'))return JSON.stringify({installed:{client_id:'project-google-client',client_secret:'desktop-public-value'}})
   if(prompt.message==='Enter your X app Client ID.')return 'project-x-client'
   if(prompt.message.includes('Client Secret'))return secret
-  const url=new URL(notices.at(-1).url),redirect=new URL(url.searchParams.get('redirect_uri'));redirect.searchParams.set('code','accepted');redirect.searchParams.set('state',url.searchParams.get('state'));return redirect.href
+  const url=new URL(prompt.loopback.authorizationUrl),redirect=new URL(url.searchParams.get('redirect_uri'));redirect.searchParams.set('code','accepted');redirect.searchParams.set('state',url.searchParams.get('state'));return redirect.href
  }}
 }
 test('native X authorization uses child env, keeps tokens native and only starts MCP after authorization',{timeout:15000},async t=>{
@@ -76,10 +77,12 @@ test('native X authorization uses child env, keeps tokens native and only starts
  const s=session('x'),root=path.join(process.env.DSH_HOME,'credentials','x')
  await authorizeX(s,root)
  assert.equal(s.prompts.length,2,'a Native App only needs the application ID and callback')
- assert.equal(s.notices.filter(n=>n.url).length,1,'only the actual account login URL should be offered during authorization')
+ assert.equal(s.notices.filter(n=>n.url).length,0,'login URL must be published atomically with its callback prompt')
  assert.match(s.prompts[1].message,/First open the authorization link/)
- assert.match(s.prompts[1].placeholder,/localhost:8080\/callback/)
+ assert.match(s.prompts[1].placeholder,/localhost:8082\/callback/)
  assert.ok(s.prompts.every(prompt=>prompt.kind==='text'))
+ assert.equal(new URL(s.prompts[1].loopback.authorizationUrl).searchParams.get('redirect_uri'),s.prompts[1].loopback.redirectUri)
+ assert.equal(s.prompts[1].loopback.state,'attempt-state')
  assert.equal((await nativeAccount(root)).configured,true,'expired access tokens with refresh tokens remain configured')
  state.events.get('host/authorization-changed')({instanceId:'google-workspace',key:'account',phase:'authorized'})
  assert.equal(state.mcps.length,0,'another plugin authorization must not activate this bridge')
@@ -95,7 +98,7 @@ test('native X authorization uses child env, keeps tokens native and only starts
 test('Native App login ignores inherited application secrets and reuses its saved Client ID',async t=>{
  const f=await fixture(t);await f.binary('xurl',fakeX)
  const {ctx}=context();await applyX(ctx)
- process.env.CLIENT_ID='another-application';process.env.CLIENT_SECRET='unrelated-host-secret'
+ process.env.REDIRECT_URI='http://localhost:8080/stale';process.env.CLIENT_ID='another-application';process.env.CLIENT_SECRET='unrelated-host-secret'
  const root=path.join(process.env.DSH_HOME,'credentials','x')
  await authorizeX(session('x'),root)
  assert.equal((await nativeAccount(root)).app.client_secret,'')
@@ -129,10 +132,15 @@ test('native Google authorization relays only the current callback and stores an
  await authorizeGoogle(s,root)
  assert.equal(s.prompts.length,3);assert.equal(s.prompts[0].kind,'secret');assert.equal(s.prompts[0].webInput,'json-file');assert.equal(s.prompts[1].kind,'select')
  assert.equal(s.prompts[2].kind,'text')
+ assert.equal(new URL(s.prompts[2].loopback.authorizationUrl).searchParams.get('redirect_uri'),s.prompts[2].loopback.redirectUri)
+ assert.ok(s.prompts[2].loopback.state.length>=32,'plugin supplies state when upstream gws omits it')
+ assert.equal(new URL(s.prompts[2].loopback.redirectUri).hostname,'localhost')
  assert.deepEqual(await inspectAccount(),{configured:true,accountLabel:'alice@example.com'})
  assert.equal((await stat(path.join(root,'client_secret.json'))).mode&0o777,0o600)
  await state.flows[0].disconnect({signal:s.signal});assert.deepEqual(await inspectAccount(),{configured:false})
+ process.env.GOOGLE_TEST_STATE='upstream-generated-state'
  const again=session('google');await authorizeGoogle(again,root)
+ assert.equal(again.prompts.at(-1).loopback.state,'upstream-generated-state','preserve upstream state when supplied')
  assert.equal(again.prompts.length,2,'subsequent authorization reuses the user native client configuration')
  assert.equal(again.prompts[0].kind,'select')
 })
@@ -192,4 +200,11 @@ test('Google refuses invalid application JSON without starting login or persisti
  await assert.rejects(authorizeGoogle(s,root),/Desktop app/)
  await assert.rejects(stat(path.join(root,'client_secret.json')), {code:'ENOENT'})
  assert.deepEqual(await inspectAccount(),{configured:false})
+})
+
+test('interactive authorization expires and frees the process for a new attempt',async()=>{
+ const cli=interactive(process.execPath,['-e',`console.log('https://example.test/auth?redirect_uri=http%3A%2F%2Flocalhost%3A3212%2Fcallback');setInterval(()=>{},1000)`],{acceptURL:()=>true,timeoutMs:2000})
+ await cli.url;await assert.rejects(cli.done,/Authorization timed out/)
+ const retry=interactive(process.execPath,['-e',`console.log('https://example.test/auth?redirect_uri=http%3A%2F%2Flocalhost%3A3212%2Fcallback')`],{acceptURL:()=>true})
+ await retry.url;await retry.done
 })

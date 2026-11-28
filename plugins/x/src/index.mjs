@@ -47,7 +47,7 @@ export async function apply(ctx) {
 
 export async function authorize(session,directory){
       const row=await nativeAccount(directory)
-      const env={...process.env}
+      const env={...process.env,REDIRECT_URI:'http://localhost:8082/callback'}
       const confidential=session.method==='oauth-confidential'
       // Do not inherit another application's credentials from the Host environment.
       env.CLIENT_ID=row.app?.client_id||''
@@ -56,10 +56,9 @@ export async function authorize(session,directory){
       if(!row.app?.client_id){
         // The setup link already lives in the plugin detail. Keeping it as a
         // second "Continue in browser" notice obscures the real login link.
-        await session.notify({message:'Create your X Developer App and enable OAuth 2.0. Register http://localhost:8080/callback as its callback URL. API usage is billed to your developer account.'})
+        await session.notify({message:'Create your X Developer App and enable OAuth 2.0. Register http://localhost:8082/callback as its callback URL. API usage is billed to your developer account.'})
         env.CLIENT_ID=(await session.prompt({kind:'text',message:'Enter your X app Client ID.'})).trim()
         if(!env.CLIENT_ID)throw new Error('X Client ID is required.')
-        env.REDIRECT_URI='http://localhost:8080/callback'
       }
       if(confidential){
         env.CLIENT_SECRET=row.app?.client_secret||(await session.prompt({kind:'secret',message:'Enter your confidential X app Client Secret.'})).trim()
@@ -68,8 +67,7 @@ export async function authorize(session,directory){
       const cli=interactive('xurl',['auth','oauth2','--headless','--app',row.appName||'default'],{signal:session.signal,env,acceptURL:u=>u.protocol==='https:'&&['x.com','twitter.com'].includes(u.hostname)&&u.searchParams.has('redirect_uri')})
       try{
         const url=await cli.url, redirect=url.searchParams.get('redirect_uri'), state=url.searchParams.get('state')
-        await session.notify({url:url.href,message:'Sign in to X in your browser. After approval, immediately copy the complete redirect URL here, even if the local page cannot open. X authorization codes expire after 30 seconds.'})
-        const pasted=await Promise.race([session.prompt({kind:'text',message:'First open the authorization link above and approve access in your browser. Then paste the complete X redirect URL from the address bar.',placeholder:'http://localhost:8080/callback?state=…&code=…'}),cli.done.then(()=>{throw new Error('The authorization process ended. Start again.')})])
+        const pasted=await Promise.race([session.prompt({kind:'text',loopback:{authorizationUrl:url.href,redirectUri:redirect,state},message:'First open the authorization link above and approve access in your browser. Then paste the complete X redirect URL from the address bar.',placeholder:'http://localhost:8082/callback?state=…&code=…'}),cli.done.then(()=>{throw new Error('The authorization process ended. Start again.')})])
         validateRedirect(pasted,redirect,state)
         cli.write(pasted.trim());await cli.done
         // Native xurl backfills env credentials into the app that now has tokens,

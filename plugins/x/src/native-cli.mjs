@@ -50,19 +50,20 @@ function authorizationFailure(command, output) {
   if (/dial tcp|connection refused|TLS handshake timeout|no such host|network is unreachable/i.test(output)) return 'Could not reach the authorization provider. Check the Host network and try again.'
   return `${command} authorization did not complete. Check your application settings or start again.`
 }
-export function interactive(command, args, {signal,env=process.env,acceptURL} = {}) {
+export function interactive(command, args, {signal,env=process.env,acceptURL,timeoutMs=300_000} = {}) {
   const child = spawn(command,args,{env,stdio:['pipe','pipe','pipe'],detached:process.platform !== 'win32'})
-  let text='', selected=false, resolveURL,rejectURL
+  let text='', selected=false, resolveURL,rejectURL,timedOut=false
   const url = new Promise((resolve,reject)=>{resolveURL=resolve;rejectURL=reject})
   // Prevent early process errors from becoming unhandled while the UI awaits input.
   url.catch(()=>{})
   const stop = () => { if(child.exitCode!==null||child.signalCode!==null||!child.pid)return; try { process.kill(-child.pid,'SIGTERM') } catch { child.kill() } }
   const kill = () => { if(child.exitCode!==null||child.signalCode!==null||!child.pid)return; stop(); const timer=setTimeout(()=>{try{process.kill(-child.pid,'SIGKILL')}catch{}},2000); timer.unref(); child.once('close',()=>clearTimeout(timer)) }
   const done = new Promise((resolve,reject)=>{
-    const fail=()=>reject(new Error(authorizationFailure(command,text)))
+    const fail=()=>reject(new Error(timedOut?'Authorization timed out. Start again to get a new login link.':authorizationFailure(command,text)))
     child.once('error',fail)
-    child.once('close',code=>{signal?.removeEventListener('abort',kill);if(!selected)rejectURL(new Error(`${command} did not provide an authorization URL.`));if(code===0)resolve();else fail()})
+    child.once('close',code=>{clearTimeout(expiry);signal?.removeEventListener('abort',kill);if(!selected)rejectURL(new Error(`${command} did not provide an authorization URL.`));if(code===0)resolve();else fail()})
   })
+  const expiry=setTimeout(()=>{timedOut=true;kill()},timeoutMs);expiry.unref()
   done.catch(()=>{})
   const collect = data => {
     text += data.toString('utf8')

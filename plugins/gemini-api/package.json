@@ -1,6 +1,6 @@
 {
   "name": "@go-bot/plugin-gemini-api",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Use the official Gemini API CLI for media generation, file analysis and research.",
   "license": "MIT",

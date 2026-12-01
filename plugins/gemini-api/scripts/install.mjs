@@ -2,8 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { prepareCredentials } from '../src/credentials-directory.mjs'
 
 // Dependency setup belongs to pnpm installation, never Cordis apply/dispose.
+await prepareCredentials()
 const directory = await mkdtemp(path.join(tmpdir(), 'go-bot-gemini-install-'))
 try {
   const file = path.join(directory, 'install.sh')

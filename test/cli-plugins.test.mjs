@@ -53,7 +53,7 @@ fs.copyFileSync(process.env.PLUGIN_TEST_INSTALLER, args[args.indexOf('--output')
 `, { mode: 0o755 })
   await writeFile(join(bin, 'gemini-api'), '#!/bin/sh\nif [ "$1" = "--version" ]; then printf "gemini-api 99.8.7\\n"; elif [ "$1" != "--help" ]; then exit 8; fi\n', { mode: 0o755 })
   const run = promisify(execFile)
-  const env = { ...process.env, PATH: bin + ':' + process.env.PATH, PLUGIN_TEST_CALLS: calls, PLUGIN_TEST_INSTALLER: installer, GEMINI_VERSION: 'old-pinned-release', GEMINI_INSTALL_DIR: '/unwanted/custom/install' }
+  const env = { ...process.env, HOME: join(directory, 'home'), DSH_HOME: join(directory, 'account-data'), PATH: bin + ':' + process.env.PATH, PLUGIN_TEST_CALLS: calls, PLUGIN_TEST_INSTALLER: installer, GEMINI_VERSION: 'old-pinned-release', GEMINI_INSTALL_DIR: '/unwanted/custom/install' }
   const script = new URL('../plugins/gemini-api/scripts/install.mjs', import.meta.url)
   await run(process.execPath, [script.pathname], { env })
   await run(process.execPath, [script.pathname], { env })

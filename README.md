@@ -39,6 +39,21 @@ Each `plugins/<id>/` contains a standard `package.json`, a `plugin.json` display
 manifest, business code, optional resources and an installation script. Use
 `package.json` lifecycle scripts to install dependencies. Cordis activation only
 checks prerequisites and registers capabilities; disabling never uninstalls CLIs.
+
+Packages with installation lifecycle scripts must also declare a `go-bot:check`
+script. It verifies module loading, local commands and required bundled resources
+without installing anything, checking authorization, or contacting business services.
+Host runs it with `npm --ignore-scripts run go-bot:check` before recording a
+successful installation and when restoring saved packages after a container upgrade.
+Use official default dependency installs (for example, `npm install -g agent-browser`);
+manage the wrapper plugin's version, without pinning or comparing third-party CLI versions.
+An explicit install must really run the installer even if that CLI already exists.
+
+Host invalidates an incomplete saved installation before attempting the latest
+reviewed release once. Success restores its previous enabled preference; failure
+leaves it uninstalled and is not retried on subsequent starts. Publish new immutable
+plugin releases with the check script and update the catalog before deploying a
+Host that requires this contract. Never overwrite previously published archives.
 Host services are documented in the main repository's
 [plugin SDK](https://github.com/xyc999-ai/go-bot/tree/main/extensions/sdk).
 

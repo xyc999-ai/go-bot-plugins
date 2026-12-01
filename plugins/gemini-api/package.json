@@ -7,6 +7,6 @@
   "exports": "./src/index.mjs",
   "files": ["src/", "scripts/", "plugin.json", "assets/", "LICENSE", "UPSTREAM_LICENSE", "THIRD_PARTY_NOTICES.md"],
   "goBot": { "api": "1" },
-  "scripts": { "postinstall": "node ./scripts/install.mjs" },
+  "scripts": { "postinstall": "node ./scripts/install.mjs", "go-bot:check": "node ./scripts/check.mjs" },
   "dependencies": { "yaml": "^2.8.1" }
 }

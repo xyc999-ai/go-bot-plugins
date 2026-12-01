@@ -20,6 +20,7 @@
     "api": "1"
   },
   "scripts": {
-    "postinstall": "node ./scripts/install.mjs"
+    "postinstall": "node ./scripts/install.mjs",
+    "go-bot:check": "node ./scripts/check.mjs"
   }
 }

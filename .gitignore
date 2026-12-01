@@ -12,3 +12,4 @@ out/
 plugins/agent-browser/skills/
 plugins/officecli/skills/
 plugins/google-workspace/skills/
+plugins/gemini-api/skills/

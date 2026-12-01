@@ -37,10 +37,10 @@ default:console.error('401 UNAUTHENTICATED API_KEY_INVALID '+process.env.GEMINI_
 function session(key, controller = new AbortController()) {
   return { method: 'api-key', signal: controller.signal, prompts: [], async prompt(prompt) { this.prompts.push(prompt); return key } }
 }
-test('Gemini registers the existing authorization flow and uses only the native default configuration', async t => {
+test('Gemini registers its official Skill without a system prompt and keeps native authorization', async t => {
   await fixture(t)
-  const flows = [], prompts = []
-  await apply({ host: { authorization: { register: async flow => flows.push(flow) }, prompts: { register: async prompt => prompts.push(prompt) } } })
+  const flows = [], prompts = [], skills = []
+  await apply({ host: { authorization: { register: async flow => flows.push(flow) }, prompts: { register: async prompt => prompts.push(prompt) }, skills: { registerDirectory: async directory => skills.push(directory) } } })
   assert.deepEqual(flows[0].methods, [{ id: 'api-key', label: 'Configure API Key' }])
   assert.deepEqual(await flows[0].inspect(), { configured: false })
   const attempt = session('valid-test-key'); await flows[0].run(attempt)
@@ -51,10 +51,8 @@ test('Gemini registers the existing authorization flow and uses only the native 
   assert.equal((await lstat(path.dirname(configFile()))).mode & 0o777, 0o700)
   assert.equal((await readConfig()).no_keyring, 'true')
   await assert.rejects(lstat(path.join(process.env.HOME, 'harness')), { code: 'ENOENT' })
-  assert.equal(prompts[0].location, 'system'); assert.ok(!prompts[0].text.includes('valid-test-key'))
-  assert.equal(prompts.length, 1)
-  assert.equal(prompts[0].id, 'official-cli-usage')
-  assert.equal(prompts[0].text, await readFile(new URL('../plugins/gemini-api/src/upstream-instructions.md', import.meta.url), 'utf8'))
+  assert.deepEqual(prompts, [])
+  assert.deepEqual(skills, ['skills'])
   await flows[0].disconnect({ signal: new AbortController().signal })
   assert.deepEqual(await inspect(), { configured: false })
 })

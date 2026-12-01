@@ -52,3 +52,15 @@ mkdir -p gemini-api/skills
 cp -a "$work/gemini/.agents/skills/gemini-api-cli" gemini-api/skills/
 test -s gemini-api/skills/gemini-api-cli/SKILL.md
 test -s gemini-api/UPSTREAM_LICENSE
+
+# GitHub publishes its own gh Skill in the official CLI repository. Copy the
+# original Skill/resources using the same release-time flow as the other CLIs.
+mkdir -p "$work/github"
+(
+  cd "$work/github"
+  npx --yes skills add cli/cli --skill gh --agent codex --copy --yes
+)
+mkdir -p github/skills
+cp -a "$work/github/.agents/skills/gh" github/skills/
+test -s github/skills/gh/SKILL.md
+test -s github/UPSTREAM_LICENSE

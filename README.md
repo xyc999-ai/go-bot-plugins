@@ -13,12 +13,18 @@ independently of the Controller and Host images.
 | x | X tools through the official CLI/MCP integration |
 | google-workspace | Gmail, Drive, Calendar and document workflows through gws |
 | gemini-api | Google's native API CLI and its original upstream Skill |
+| github | GitHub's official gh CLI, browser authorization and original gh Skill |
 
 ## Use
 
 Open **Plugin market** in Go Bot. Install a plugin, enable it, and complete its
 declared authorization flow if required. Users do not need a GitHub or npm token
 for these public releases. Their account credentials stay in their own Host.
+
+X, Google Workspace, Gemini API CLI and GitHub keep their native CLI credential
+directories in the account data volume. Installation and activation recreate
+the native directory links after Host replacement. The CLIs retain ownership of
+their credential formats, refresh and logout; disabling keeps the saved files.
 
 Go Bot reads [catalog.json](catalog.json), installs a selected release with pnpm,
 and loads the installed package through its shared Cordis runtime. Existing

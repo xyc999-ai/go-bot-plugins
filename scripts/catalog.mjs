@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 
 export const root = fileURLToPath(new URL('../', import.meta.url))
 export const repository = 'xyc999-ai/go-bot-plugins'
-export const pluginIds = ['agent-browser', 'officecli', 'x', 'google-workspace', 'gemini-api']
+export const pluginIds = ['agent-browser', 'officecli', 'x', 'google-workspace', 'gemini-api', 'github']
 export const readJSON = async path => JSON.parse(await readFile(path, 'utf8'))
 
 export async function metadata(id, directory = join(root, 'plugins', id)) {
@@ -59,8 +59,8 @@ export function mergeCatalog(previous, entries) {
 
 export async function pack(id, out = join(root, 'out')) {
   const entry = await metadata(id), directory = join(root, 'plugins', id)
-  if (['agent-browser', 'officecli', 'google-workspace', 'gemini-api'].includes(id)) {
-    const skill = { 'agent-browser': 'agent-browser', officecli: 'officecli', 'google-workspace': 'gws-shared', 'gemini-api': 'gemini-api-cli' }[id]
+  if (['agent-browser', 'officecli', 'google-workspace', 'gemini-api', 'github'].includes(id)) {
+    const skill = { 'agent-browser': 'agent-browser', officecli: 'officecli', 'google-workspace': 'gws-shared', 'gemini-api': 'gemini-api-cli', github: 'gh' }[id]
     await stat(join(directory, 'skills', skill, 'SKILL.md'))
   }
   const destination = join(out, id)

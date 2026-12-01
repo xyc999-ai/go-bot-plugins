@@ -1,0 +1,11 @@
+{
+  "name": "GitHub",
+  "description": {
+    "en": "Browse repositories and code, manage issues and pull requests, inspect Actions and releases with GitHub’s official gh CLI and original gh Skill.\n\n1. Install and enable this plugin. Open Accounts and authorization → Connect GitHub account.\n2. Open the GitHub link, enter the one-time code shown in the panel, and approve GitHub CLI access. No developer application or manually created token is required for github.com. Organization policies may require approval or SSO authorization.\n3. Wait for the panel to confirm the connection, then return to chat and describe your GitHub task. Available operations depend on your account and granted permissions.\n\nThe official CLI manages login, credentials and supported token refresh. Its native /root/.config/gh directory points into your account data volume; restarting or replacing the Host preserves those files when the same volume is attached. Disabling retains login; Disconnect signs the CLI out locally. You can also revoke GitHub CLI access in GitHub settings.\n\nThe Agent loads the original upstream gh Skill on demand. GitHub data retrieved by the Agent may be sent to your selected model provider.\n\nOfficial guide: [GitHub CLI](https://cli.github.com/manual/).",
+    "zh-CN": "通过 GitHub 官方 gh CLI 与原始 gh Skill 浏览仓库和代码、管理 Issue 与 PR、查看 Actions 和 Release。\n\n1. 安装并启用插件，打开「账号与授权 → 连接 GitHub 账号」。\n2. 打开 GitHub 链接，输入面板显示的一次性验证码，同意 GitHub CLI 授权。连接 github.com 无需自己注册开发者应用或手动创建 Token；组织策略可能要求管理员批准或 SSO 授权。\n3. 等待面板确认连接完成，再回到聊天描述 GitHub 任务。可执行操作取决于账号权限与授权范围。\n\n登录、凭证保存及受支持的令牌刷新均由官方 CLI 管理。原生 /root/.config/gh 目录映射到账号数据卷，挂载同一数据卷时，重启或更换 Host 后保留凭证。停用保留登录，「断开连接」执行 CLI 本地登出；也可在 GitHub 设置中撤销 GitHub CLI 授权。\n\nAgent 按需读取上游原始 gh Skill。检索到的 GitHub 内容可能交给你选择的模型服务处理。\n\n官方说明：[GitHub CLI](https://cli.github.com/manual/)。"
+  },
+  "icon": "/assets/plugins/github/icon.png",
+  "version": "0.1.0",
+  "maintainer": "Go Bot",
+  "license": "MIT"
+}

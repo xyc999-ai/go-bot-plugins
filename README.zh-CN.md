@@ -12,12 +12,17 @@
 | x | 通过官方 CLI / MCP 使用 X |
 | google-workspace | 通过 gws 使用邮件、云盘、日历与办公文档 |
 | gemini-api | Google 原生 API CLI 与其原始 Agent 指令 |
+| github | GitHub 官方 gh CLI、浏览器授权与原始 gh Skill |
 
 ## 使用
 
 在 Go Bot 的插件市场中安装并启用插件，按需完成各插件提供的授权流程。
 安装这些公开发布包不要求用户提供 GitHub 或 npm Token；用户账号凭证仍由自己的
 Host 保存，不放入本仓库。
+
+X、Google Workspace、Gemini API CLI 与 GitHub 的 CLI 原生凭证目录保存在账号
+数据卷中。更换 Host 后，插件安装或启用会重建原生路径的软链接；凭证格式、刷新和
+登出仍由各自 CLI 管理，停用保留文件。
 
 Go Bot 读取 [catalog.json](catalog.json)，通过 pnpm 安装选定版本，交给 Host 的
 共享 Cordis 运行环境加载。新发布版本只提示可更新，不会自动替换已安装版本。

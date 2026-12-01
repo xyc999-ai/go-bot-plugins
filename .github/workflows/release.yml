@@ -9,7 +9,7 @@ on:
         required: true
         default: all
         type: choice
-        options: [all, agent-browser, officecli, x, google-workspace, gemini-api]
+        options: [all, agent-browser, officecli, x, google-workspace, gemini-api, github]
 permissions:
   contents: write
 concurrency:

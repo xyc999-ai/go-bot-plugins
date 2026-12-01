@@ -1,15 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, readFile, lstat, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, stat, lstat, readlink, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { apply, authorize, inspect, disconnect } from '../plugins/gemini-api/src/index.mjs'
 import { configFile, readConfig } from '../plugins/gemini-api/src/native-cli.mjs'
+import { prepareCredentials } from '../plugins/gemini-api/src/credentials-directory.mjs'
 
 async function fixture(t) {
   const directory = await mkdtemp(path.join(tmpdir(), 'go-bot-gemini-test-'))
   const previous = { ...process.env }
   process.env.HOME = path.join(directory, 'home')
+  process.env.DSH_HOME = path.join(directory, 'account-data')
   await mkdir(process.env.HOME)
   const bin = path.join(directory, 'bin'); await mkdir(bin)
   process.env.PATH = bin + path.delimiter + process.env.PATH
@@ -47,14 +49,39 @@ test('Gemini registers its official Skill without a system prompt and keeps nati
   assert.deepEqual(await flows[0].inspect(), { configured: true })
   assert.equal(attempt.prompts.length, 1); assert.equal(attempt.prompts[0].kind, 'secret')
   assert.equal((await lstat(configFile())).isSymbolicLink(), false)
+  assert.equal(await readlink(path.dirname(configFile())), path.join(process.env.DSH_HOME, 'credentials', 'gemini-api'))
   assert.equal((await lstat(configFile())).mode & 0o777, 0o600)
-  assert.equal((await lstat(path.dirname(configFile()))).mode & 0o777, 0o700)
+  assert.equal((await stat(path.dirname(configFile()))).mode & 0o777, 0o700)
   assert.equal((await readConfig()).no_keyring, 'true')
   await assert.rejects(lstat(path.join(process.env.HOME, 'harness')), { code: 'ENOENT' })
   assert.deepEqual(prompts, [])
   assert.deepEqual(skills, ['skills'])
   await flows[0].disconnect({ signal: new AbortController().signal })
   assert.deepEqual(await inspect(), { configured: false })
+})
+test('Gemini recreates its native link in a replacement Host and retains CLI configuration', async t => {
+  const directory = await fixture(t)
+  await prepareCredentials()
+  await authorize(session('valid-test-key'))
+  const persistent = path.join(process.env.DSH_HOME, 'credentials', 'gemini-api', 'config.yaml')
+  const before = await readFile(persistent, 'utf8')
+  process.env.HOME = path.join(directory, 'replacement-home')
+  const flows = []
+  await apply({ host: { authorization: { register: async flow => flows.push(flow) }, skills: { registerDirectory: async () => {} } } })
+  assert.deepEqual(await flows[0].inspect(), { configured: true })
+  assert.equal(await readFile(configFile(), 'utf8'), before)
+  await prepareCredentials()
+  assert.equal(await readFile(persistent, 'utf8'), before)
+  await flows[0].disconnect({ signal: new AbortController().signal })
+  assert.equal((await readConfig(persistent)).security.api_key, undefined)
+})
+test('Gemini preserves existing nonempty native directories rather than migrating or replacing them', async t => {
+  await fixture(t)
+  await mkdir(path.dirname(configFile()), { recursive: true })
+  await writeFile(configFile(), 'security:\n  api_key: existing-native-key\n')
+  await assert.rejects(prepareCredentials(), /Refusing/)
+  assert.equal((await lstat(path.dirname(configFile()))).isSymbolicLink(), false)
+  assert.equal((await readConfig()).security.api_key, 'existing-native-key')
 })
 test('verification ignores inherited Gemini credentials, keeps Host env unchanged and preserves native preferences', async t => {
   await fixture(t)

@@ -1,4 +1,5 @@
 import { configFile, readConfig, writeConfig, verifyCLI, validateKey } from './native-cli.mjs'
+import { prepareCredentials } from './credentials-directory.mjs'
 
 export const name = 'gemini-api'
 export const inject = ['host']
@@ -28,6 +29,7 @@ export async function disconnect(file = configFile()) {
   await writeConfig(config, file)
 }
 export async function apply(ctx) {
+  await prepareCredentials()
   await verifyCLI()
   await ctx.host.authorization.register({
     key: 'api-key', title: 'Gemini API CLI',

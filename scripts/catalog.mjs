@@ -59,8 +59,8 @@ export function mergeCatalog(previous, entries) {
 
 export async function pack(id, out = join(root, 'out')) {
   const entry = await metadata(id), directory = join(root, 'plugins', id)
-  if (['agent-browser', 'officecli', 'google-workspace'].includes(id)) {
-    const skill = { 'agent-browser': 'agent-browser', officecli: 'officecli', 'google-workspace': 'gws-shared' }[id]
+  if (['agent-browser', 'officecli', 'google-workspace', 'gemini-api'].includes(id)) {
+    const skill = { 'agent-browser': 'agent-browser', officecli: 'officecli', 'google-workspace': 'gws-shared', 'gemini-api': 'gemini-api-cli' }[id]
     await stat(join(directory, 'skills', skill, 'SKILL.md'))
   }
   const destination = join(out, id)

@@ -1,5 +1,4 @@
 import { configFile, readConfig, writeConfig, verifyCLI, validateKey } from './native-cli.mjs'
-import { readFile } from 'node:fs/promises'
 
 export const name = 'gemini-api'
 export const inject = ['host']
@@ -37,8 +36,5 @@ export async function apply(ctx) {
     disconnect: ({ signal }) => { signal.throwIfAborted(); return disconnect() },
     run: session => authorize(session),
   })
-  await ctx.host.prompts.register({
-    id: 'official-cli-usage', location: 'system', order: 0,
-    text: await readFile(new URL('./upstream-instructions.md', import.meta.url), 'utf8'),
-  })
+  await ctx.host.skills.registerDirectory('skills')
 }

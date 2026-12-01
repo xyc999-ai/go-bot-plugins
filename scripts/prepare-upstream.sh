@@ -41,3 +41,14 @@ cp -a "$work/gws/.agents/skills" google-workspace/
 test -s google-workspace/skills/gws-shared/SKILL.md
 test -s google-workspace/skills/gws-gmail/SKILL.md
 test -s google-workspace/UPSTREAM_LICENSE
+
+# Google's documented Skills CLI flow copies the complete original CLI Skill.
+mkdir -p "$work/gemini"
+(
+  cd "$work/gemini"
+  npx --yes skills add google-gemini/gemini-skills --skill gemini-api-cli --agent codex --copy --yes
+)
+mkdir -p gemini-api/skills
+cp -a "$work/gemini/.agents/skills/gemini-api-cli" gemini-api/skills/
+test -s gemini-api/skills/gemini-api-cli/SKILL.md
+test -s gemini-api/UPSTREAM_LICENSE

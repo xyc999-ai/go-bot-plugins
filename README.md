@@ -12,7 +12,7 @@ independently of the Controller and Host images.
 | officecli | Word, PowerPoint and Excel workflows with upstream Skills |
 | x | X tools through the official CLI/MCP integration |
 | google-workspace | Gmail, Drive, Calendar and document workflows through gws |
-| gemini-api | Google's native API CLI and its original agent instructions |
+| gemini-api | Google's native API CLI and its original upstream Skill |
 
 ## Use
 

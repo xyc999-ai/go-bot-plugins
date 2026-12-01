@@ -1,6 +1,6 @@
 {
   "name": "@go-bot/plugin-officecli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Official officecli CLI and upstream Skills for Go Bot",
   "license": "MIT",

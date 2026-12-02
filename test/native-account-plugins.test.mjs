@@ -55,7 +55,7 @@ if(args[1]==='login'){
 function context(){
  const registration=Promise.withResolvers()
  const state={flows:[],mcps:[],skills:[],events:new Map(),removed:0,registered:registration.promise}
- const ctx={host:{info:async()=>({instanceId:'x'}),authorization:{register:async row=>state.flows.push(row)},mcp:{register:async row=>{state.mcps.push(row);registration.resolve();return {dispose:async()=>state.removed++}}},skills:{registerDirectory:async dir=>state.skills.push(dir)},prompts:{register:async()=>{}}},on:(name,handler)=>state.events.set(name,handler),logger:{warn:()=>{}}}
+ const ctx={effect:fn=>fn(),host:{info:async()=>({instanceId:'x'}),authorization:{register:async row=>state.flows.push(row)},mcp:{register:async row=>{state.mcps.push(row);registration.resolve();return {dispose:async()=>state.removed++}}},skills:{registerDirectory:async dir=>state.skills.push(dir)},prompts:{register:async()=>{}}},on:(name,handler)=>state.events.set(name,handler),logger:{warn:()=>{}}}
  return {ctx,state}
 }
 function session(provider,method='oauth',secret=''){

@@ -67,6 +67,36 @@ Keep framework modules such as Cordis and the Host SDK out of production
 dependencies. The Host provides them; TypeScript projects can use development
 dependencies and optional peer declarations for types.
 
+## Optional background event notifications
+
+Only GitHub PRs and Gmail currently contribute business events, using upstream
+native receivers and a Go Bot Host supporting `ctx.host.proactive.notify`.
+Other plugins keep their existing capabilities. Structured facts trigger
+background research, which decides whether to notify the user.
+
+- **GitHub:** ask the Agent to watch a specific github.com PR. The
+  `pull_request_events` tool supports watch/unwatch/list and runs native
+  `gh event listen --follow`. Up to 20 watches last for the current activation.
+  Disabling/disconnecting stops them. Unsupported CLI or event access affects
+  watching only; there is no business polling fallback.
+- **Gmail:** open Google Workspace → Accounts and authorization → **Gmail
+  notifications**. Enable Gmail API and Cloud Pub/Sub API in the project owning
+  your Desktop OAuth client. Complete the separate OAuth flow: current native
+  `gws gmail +watch` requires Gmail modify and Pub/Sub scopes. The plugin reads
+  the project from the original client JSON, automatically names/creates its
+  dedicated topic and pull subscription, and grants Gmail publisher access. The account needs permission to
+  create/manage these resources and consume the subscription. No resource names
+  are requested in the panel. Missing API/permissions fail only optional setup;
+  ordinary Workspace connection and queries remain available. Only new INBOX
+  mail metadata and a bounded snippet are forwarded. Calendar/Drive and label
+  changes are excluded. Disconnecting Gmail notifications stops the mailbox
+  watch while retaining the account. The only plugin timer renews that watch;
+  event reception is handled by native `+watch`.
+
+See [Gmail push setup](https://developers.google.com/workspace/gmail/api/guides/push)
+and [Pub/Sub IAM](https://docs.cloud.google.com/pubsub/docs/access-control).
+No common webhook receiver or restart event replay is added.
+
 ## Publish
 
 1. Change the plugin and bump both manifest versions. Run the checks above.

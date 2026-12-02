@@ -27,6 +27,30 @@ X、Google Workspace、Gemini API CLI 与 GitHub 的 CLI 原生凭证目录保�
 Go Bot 读取 [catalog.json](catalog.json)，通过 pnpm 安装选定版本，交给 Host 的
 共享 Cordis 运行环境加载。新发布版本只提示可更新，不会自动替换已安装版本。
 
+## 可选的后台事件通知
+
+本轮仅 GitHub PR 与 Gmail 使用上游原生接收能力，要求新版 Host 支持
+`ctx.host.proactive.notify`。其他插件不变。插件提交结构化事实，由后台研究
+决定是否触达用户，不需要插件生成 AI 摘要。
+
+- **GitHub**：在聊天中要求关注具体 github.com PR，`pull_request_events` 工具
+  支持 watch/unwatch/list，内部运行 `gh event listen --follow`。每次启用期间最多
+  二十个监听，停用或断开账号后停止。不支持命令或事件访问只影响监听，不阻塞
+  普通 GitHub 任务，也不改用自建业务轮询。
+- **Gmail**：在 Google Workspace 的「账号与授权」中选择独立的
+  **Gmail notifications**。先在桌面 OAuth 客户端所属项目启用 Gmail API 和
+  Cloud Pub/Sub API。插件从原始客户端 JSON 读取项目，自动创建并命名专用 topic
+  和 Pull subscription，通过上游原生初始化授予 Gmail 发布权限，无需填写
+  资源名称。原生 gws 接收命令需要额外的 Gmail modify、Pub/Sub OAuth scopes，
+  账号还需要创建/管理这些资源及消费订阅的 IAM 权限。权限不足只使这个可选流程
+  失败，不阻塞普通连接或查询。只上报 INBOX 新邮件的元数据及有界 snippet，
+  不监听 Calendar/Drive 或已读/标签变更。断开通知保留账号并停止邮箱 watch；
+  唯一的插件定时器用于 watch 续期，邮件接收交给原生 `+watch`。
+
+配置依据：[Gmail 推送](https://developers.google.com/workspace/gmail/api/guides/push)、
+[Pub/Sub IAM](https://docs.cloud.google.com/pubsub/docs/access-control)。
+不新增通用 webhook 或重启事件补偿。
+
 ## 开发与发布
 
 需要 Node.js 24.9+。发布准备直接在 GitHub Actions 临时 Linux 运行器执行，使用 Bash、Git 和 Python，不需要 Docker：

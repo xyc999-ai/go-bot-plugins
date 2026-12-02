@@ -1,5 +1,6 @@
 import { prepareCredentials } from './credentials-directory.mjs'
 import { verifyCLI, inspectAccount, login, run } from './native-cli.mjs'
+import { registerPullRequestEvents } from './events.mjs'
 
 export const name = 'github'
 export const inject = ['host']
@@ -19,10 +20,11 @@ export async function apply(ctx) {
   await prepareCredentials()
   await verifyCLI()
   await ctx.host.skills.registerDirectory('skills')
+  const events = await registerPullRequestEvents(ctx)
   await ctx.host.authorization.register({
     key: 'account', title: 'GitHub', methods: [{ id: 'oauth', label: 'Connect GitHub account' }],
     inspect: ({ signal }) => inspectAccount(signal),
-    disconnect: async ({ signal }) => { await run(['auth', 'logout', '--hostname', 'github.com'], { signal }) },
+    disconnect: async ({ signal }) => { await events.stopAll(); await run(['auth', 'logout', '--hostname', 'github.com'], { signal }) },
     run: session => authorize(session),
   })
 }

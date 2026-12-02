@@ -1,11 +1,25 @@
 {
   "name": "@go-bot/plugin-github",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Use GitHub's official gh CLI and original gh Skill with native browser authorization.",
   "license": "MIT",
   "exports": "./src/index.mjs",
-  "files": ["src/", "skills/", "scripts/", "plugin.json", "assets/", "LICENSE", "UPSTREAM_LICENSE", "THIRD_PARTY_NOTICES.md"],
-  "goBot": { "api": "1" },
-  "scripts": { "postinstall": "node ./scripts/install.mjs", "go-bot:check": "node ./scripts/check.mjs" }
+  "files": [
+    "src/",
+    "skills/",
+    "scripts/",
+    "plugin.json",
+    "assets/",
+    "LICENSE",
+    "UPSTREAM_LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "goBot": {
+    "api": "1"
+  },
+  "scripts": {
+    "postinstall": "node ./scripts/install.mjs",
+    "go-bot:check": "node ./scripts/check.mjs"
+  }
 }

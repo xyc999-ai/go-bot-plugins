@@ -54,8 +54,10 @@ async function fixture(t) {
   return directory
 }
 function context() {
-  const flows = [], skills = []
-  return { flows, skills, ctx: { host: {
+  const flows = [], skills = [], tools = [], effects = []
+  return { flows, skills, tools, effects, ctx: { effect: fn => effects.push(fn()), on: () => {}, logger:{warn:()=>{}}, host: {
+    info: async()=>({instanceId:'github'}),
+    tools: {register: async tool=>tools.push(tool)},
     authorization: { register: async flow => flows.push(flow) },
     skills: { registerDirectory: async directory => skills.push(directory) },
   } } }

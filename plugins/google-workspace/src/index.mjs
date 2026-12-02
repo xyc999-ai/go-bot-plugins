@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { nativeDirectory, privateJSON, run, interactive, relayRedirect } from './native-cli.mjs'
+import { registerGmailEvents } from './gmail-events.mjs'
 export const name='google-workspace'
 export const inject=['host']
 const scopes={
@@ -40,24 +41,27 @@ export async function apply(ctx){
   const directory=await nativeDirectory('google-workspace',path.join(process.env.HOME||'/root','.config','gws'))
   await run('gws',['--version'])
   await ctx.host.skills.registerDirectory('skills')
+  let events
   await ctx.host.authorization.register({key:'account',title:'Google Workspace',methods:[{id:'oauth',label:'Connect Google account'}],
     inspect:({signal})=>inspectAccount(signal),
-    disconnect:async({signal})=>{await run('gws',['auth','logout'],{signal})},
+    disconnect:async({signal})=>{await events.stop();await run('gws',['auth','logout'],{signal})},
     run:async session=>authorize(session,directory),
   })
   await ctx.host.prompts.register({id:'account-access',location:'system',text:'Use the installed upstream Google Workspace Skills and gws CLI for Workspace tasks. Account connection and permission changes belong in the Google Workspace plugin authorization panel. Never run interactive gws auth commands, export tokens, or ask for OAuth secrets in chat. If access is missing or insufficient, ask the user to connect or authorize again in the plugin market.'})
+  events=await registerGmailEvents(ctx,directory,authorize)
 }
 
-export async function authorize(session,directory){
+export async function authorize(session,directory,{extraScopes=[]}={}){
       let client=await nativeClient(directory)
       const firstConnection=!client
       if(firstConnection){
         client=desktopClient(await session.prompt({kind:'secret',webInput:'json-file',message:'Paste your Google Desktop OAuth client JSON downloaded from Google Cloud.',placeholder:'{"installed":{"client_id":"…","client_secret":"…"}}'}))
       }
-      const permission=await session.prompt({kind:'select',message:'Choose the Google Workspace permissions to request.',options:[{id:'readonly',label:'Read only',description:'Read Gmail, Drive, Calendar, Docs, Sheets and Slides.'},{id:'readwrite',label:'Read and write',description:'Also edit documents, manage files and calendars, and modify Gmail. No Admin permissions.'}]})
+      const gmailEvents=extraScopes.includes('https://www.googleapis.com/auth/pubsub')
+      const permission=await session.prompt({kind:'select',message:'Choose the Google Workspace permissions to request.',options:[{id:'readonly',label:gmailEvents?'Read Workspace + Gmail event access':'Read only',description:gmailEvents?'Read other Workspace services; the native Gmail listener additionally requires Gmail read/modify and Pub/Sub access.':'Read Gmail, Drive, Calendar, Docs, Sheets and Slides.'},{id:'readwrite',label:'Read and write',description:'Also edit documents, manage files and calendars, and modify Gmail. No Admin permissions.'}]})
       if(!scopes[permission])throw new Error('Select an offered permission level.')
       if(firstConnection)await privateJSON(path.join(directory,'client_secret.json'),client)
-      const cli=interactive('gws',['auth','login','--scopes',scopes[permission].join(',')],{signal:session.signal,acceptURL:u=>u.protocol==='https:'&&u.hostname==='accounts.google.com'&&u.searchParams.has('redirect_uri')})
+      const cli=interactive('gws',['auth','login','--scopes',[...new Set([...scopes[permission],...extraScopes])].join(',')],{signal:session.signal,acceptURL:u=>u.protocol==='https:'&&u.hostname==='accounts.google.com'&&u.searchParams.has('redirect_uri')})
       try{
         const url=await cli.url, redirect=url.searchParams.get('redirect_uri')
         // Some gws/yup-oauth2 versions omit state. Bind this browser round trip

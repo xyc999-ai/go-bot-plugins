@@ -24,7 +24,7 @@ X、Google Workspace、Gemini API CLI 与 GitHub 的 CLI 原生凭证目录保�
 数据卷中。更换 Host 后，插件安装或启用会重建原生路径的软链接；凭证格式、刷新和
 登出仍由各自 CLI 管理，停用保留文件。
 
-Go Bot 读取 [catalog.json](catalog.json)，通过 pnpm 安装选定版本，交给 Host 的
+Go Bot 读取 [最新 Release 目录](https://github.com/xyc999-ai/go-bot-plugins/releases/latest/download/catalog.json)，通过 pnpm 安装当前版本，交给 Host 的
 共享 Cordis 运行环境加载。新发布版本只提示可更新，不会自动替换已安装版本。
 
 ## 可选的后台事件通知
@@ -66,21 +66,30 @@ npm run check
 脚本中；Cordis apply 仅检查并注册能力，停用不卸载 CLI。插件使用 Host 已提供的
 框架实例，Cordis / SDK 类型放在开发依赖或可选 peer 中，不放入生产依赖。
 
-发布时同时递增 package.json 与 plugin.json 的版本，在 GitHub Actions 中手动
-运行 **Publish plugins**，选择单个插件或全部插件。工作流直接在临时 Linux 运行器中通过官方
-方式准备原始 Skills，再执行 `npm pack`，上传 `<插件>-v<版本>` Release；完整上传
-成功后才更新市场清单，保留历史版本。展示文案、图标和教程取自 plugin.json。
+插件代码或功能元数据变更时，同时递增 package.json 与 plugin.json 版本。
+运行 **Publish plugins**，选择单个插件或 `all`。只为选中的插件准备上游 Skills 和安装包，
+其他插件的包与展示资源直接复用上次发布。已发布过的相同版本按字节复制原始 tgz，
+避免上游 Skills 的变化悄悄改变旧版本。首次完整发布需选择 `all`。
 
-也可在 Linux 本地预览安装包。此步骤会全局安装官方 CLI 并准备 Skills，但不会发布或修改市场；正常发布使用 Actions 临时运行器，无需本地准备：
+一次发布只生成一个 `plugins-<源码提交>-<运行编号>` Release，包含全部插件 tgz、一个 `assets.zip`
+和完整的当前 `catalog.json`，不再回写源码仓库的目录文件。附件全部上传前保持草稿，
+成功后才公开并设为 latest；失败草稿可续传，已发布附件不能覆盖。
+
+Host 从 `releases/latest/download/catalog.json` 读取最新目录。市场文案、图标、教程
+始终显示最新内容，不查询本地安装版本对应的展示信息。展示资源集中在 ZIP 的
+`<插件 ID>/<文件名>` 中，Host 按需解压缓存到 `/tmp/go-bot/assets/plugins/`，不进入
+账号数据卷；缓存清空可重新下载。客户端经 Controller 转发从自己的 Host 读取，
+视频仍支持 HEAD、Range 和条件请求。健康安装保持不变，更新和损坏恢复都安装最新版。
+
+Linux 本地打包预览（准备官方 CLI / Skill，不发布）：
 
 ```bash
-bash scripts/prepare-upstream.sh
-node scripts/catalog.mjs pack all out
+bash scripts/prepare-upstream.sh x
+node scripts/catalog.mjs pack x
 ```
 
-结果位于 `out/<插件>/`，包括 tgz、展示资源及自动生成的 release.json。
-生成物和打包阶段复制的上游 Skills 不进入 Git。已发布包与资源不能覆盖；需要修改
-时发布新版本。若包已上传但清单未提交，可以重试工作流，工具会核对已完成的发布。
+生成物在 `out/<插件>/`，包含 tgz、展示资源和 release.json。发布脚本将它们合并为一份
+完整发布。生成物、上游 Skill 副本和私人配置不进入 Git。
 
 插件接口见主仓库 [SDK 文档](https://github.com/xyc999-ai/go-bot/tree/main/extensions/sdk)。
 仓库采用 MIT，各插件保留上游许可和第三方声明。

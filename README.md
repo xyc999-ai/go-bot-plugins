@@ -26,7 +26,7 @@ directories in the account data volume. Installation and activation recreate
 the native directory links after Host replacement. The CLIs retain ownership of
 their credential formats, refresh and logout; disabling keeps the saved files.
 
-Go Bot reads [catalog.json](catalog.json), installs a selected release with pnpm,
+Go Bot reads the [latest catalog](https://github.com/xyc999-ai/go-bot-plugins/releases/latest/download/catalog.json), installs the current reviewed package with pnpm,
 and loads the installed package through its shared Cordis runtime. Existing
 installations keep their selected versions; a new release offers an update.
 
@@ -100,27 +100,39 @@ No common webhook receiver or restart event replay is added.
 ## Publish
 
 1. Change the plugin and bump both manifest versions. Run the checks above.
-2. In GitHub Actions, run **Publish plugins** on `main`, choosing a plugin or `all`.
-3. The workflow prepares original upstream Skills directly on its temporary Linux runner,
-   runs `npm pack`, and uploads a complete `<plugin>-v<version>` GitHub Release.
-4. Only after the release assets exist does it update `catalog.json`, preserving
-   older releases. Refresh the market to see the newly published version.
+2. Run **Publish plugins** on `main`, selecting a plugin or `all` (the default).
+3. Only selected plugins prepare upstream Skills and packages. Other packages and
+   display files are copied from the previous publication. Already published
+   versions always reuse their exact tarball bytes rather than repacking changed
+   upstream Skills. A first complete publication requires `all`.
+4. One `plugins-<source-commit>-<run>` Release contains all plugin tarballs, one
+   `assets.zip`, and a complete current `catalog.json`. It remains a draft until all
+   attachments upload, then becomes public and latest. There is no catalog commit
+   back to the source branch. Interrupted drafts can be resumed without clobbering
+   existing attachments.
 
-Do not modify executable packages or assets in an already published release.
-Publish a new version. If upload succeeded but the catalog update failed, retry
-the workflow; it checks the completed release before adding the catalog entry.
+Hosts read `releases/latest/download/catalog.json`. Market descriptions, icons and
+tutorials always follow that latest catalog, independently of installed versions.
+The resource ZIP groups icons/tutorials under `<plugin-id>/<file>` and is extracted
+on demand into `/tmp/go-bot/assets/plugins/`. It is disposable Host container cache,
+not account data. Clients load these files through their Host and Controller;
+video HEAD, Range and conditional requests remain supported. Healthy installed
+plugins keep running; explicit updates and damaged-installation recovery use the
+latest package. Historical Releases stay immutable but are not market lookups.
 
-Optional local packaging preview on Linux (installs the official CLIs globally and prepares Skills; does not publish or modify the market). Normal releases use the temporary Actions runner, so no local preparation is needed:
+Optional local packaging preview on Linux (prepares official CLI/Skill resources,
+but does not publish):
 
 ```bash
-bash scripts/prepare-upstream.sh
-node scripts/catalog.mjs pack all out
+bash scripts/prepare-upstream.sh x
+node scripts/catalog.mjs pack x
 ```
 
-`out/<plugin>/` contains the standard tarball, icon/tutorial resources and a
-generated `release.json`. Generated packages and upstream Skill copies are
-ignored by Git. Display copy comes from `plugin.json`; do not maintain a second
-handwritten market description.
+`out/<plugin>/` contains tarballs, display resources and generated `release.json`.
+The release script combines those into one full publication. Generated outputs and
+upstream Skill copies are ignored by Git. Display copy comes from `plugin.json`.
+Pushing an explicit `plugins-release-<label>` tag publishes all plugins; ordinary
+commits do not publish. Never overwrite a published attachment.
 
 ## License
 

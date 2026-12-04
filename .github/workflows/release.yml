@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       plugin:
-        description: Plugin to publish
-        required: true
+        description: Plugin to rebuild; other plugins are copied from the previous Release
+        required: false
         default: all
         type: choice
         options: [all, agent-browser, officecli, x, google-workspace, gemini-api, github]
@@ -24,19 +24,14 @@ jobs:
         with:
           node-version: '24.22.3'
       - name: Prepare original upstream Skills
-        run: bash scripts/prepare-upstream.sh
-      - name: Pack plugin releases
-        run: node scripts/catalog.mjs pack '${{ inputs.plugin || 'all' }}' out
+        env:
+          PLUGIN: ${{ inputs.plugin || 'all' }}
+        run: node scripts/catalog.mjs prepare "$PLUGIN"
+      - name: Pack complete plugin publication
+        env:
+          PLUGIN: ${{ inputs.plugin || 'all' }}
+        run: node scripts/catalog.mjs pack "$PLUGIN"
       - name: Publish complete releases
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/publish.mjs '${{ inputs.plugin || 'all' }}' out
-      - name: Update the public catalog
-        run: |
-          git config user.name github-actions[bot]
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add catalog.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(catalog): publish reviewed plugin releases"
-            git push origin HEAD:main
-          fi
+        run: node scripts/publish.mjs

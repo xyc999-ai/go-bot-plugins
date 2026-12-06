@@ -1,6 +1,6 @@
 {
   "name": "@go-bot/plugin-agent-browser",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Official agent-browser CLI and upstream Skills for Go Bot",
   "license": "MIT",

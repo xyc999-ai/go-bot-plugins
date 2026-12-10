@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtemp,writeFile,mkdir,rm,readlink,stat} from 'node:fs/promises'
+import {mkdtemp,writeFile,readFile,mkdir,rm,readlink,stat} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import http from 'node:http'
@@ -8,6 +8,7 @@ import {once} from 'node:events'
 import {apply as applyX,authorize as authorizeX,nativeAccount} from '../plugins/x/src/index.mjs'
 import {apply as applyGoogle,authorize as authorizeGoogle,inspectAccount,desktopClient} from '../plugins/google-workspace/src/index.mjs'
 import {interactive,relayRedirect,validateRedirect,nativeDirectory} from '../plugins/x/src/native-cli.mjs'
+import {gmailEventScopes} from '../plugins/google-workspace/src/gmail-events.mjs'
 
 async function fixture(t){
  const directory=await mkdtemp(path.join(tmpdir(),'go-bot-native-auth-'))
@@ -37,19 +38,21 @@ if(args[1]==='oauth2'){
 `
 const fakeGoogle=`
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');const args=process.argv.slice(2),root=process.env.GOOGLE_WORKSPACE_CLI_CONFIG_DIR||path.join(process.env.HOME,'.config','gws'),file=path.join(root,'credentials.json');
+if(process.env.GOOGLE_TEST_LOG)fs.appendFileSync(process.env.GOOGLE_TEST_LOG,JSON.stringify(args)+'\\n');
 if(args[0]==='--version'){console.log('gws test');process.exit(0)}
 if(args[1]==='login'){
  if(!args.includes('--scopes'))process.exit(2);
  const server=http.createServer((req,res)=>{
  const query=new URL(req.url,'http://localhost').searchParams;
  if(query.get('code')!=='accepted'||!query.get('state')){res.writeHead(400);res.end();return}
- fs.writeFileSync(file,JSON.stringify({type:'authorized_user',refresh_token:'native-refresh',client_id:'project-google-client',client_secret:'public-desktop-id'}),{mode:0o600});
+ const scopes=args[args.indexOf('--scopes')+1].split(',');
+ fs.writeFileSync(file,JSON.stringify({type:'authorized_user',refresh_token:'native-refresh',client_id:'project-google-client',client_secret:'public-desktop-id',scopes}),{mode:0o600});
  res.end('Done');server.close();
  });
  server.listen(0,'127.0.0.1',()=>console.log('Open this URL: https://accounts.google.com/o/oauth2/v2/auth?client_id=project-google-client'+(process.env.GOOGLE_TEST_STATE?'&state='+process.env.GOOGLE_TEST_STATE:'')+'&redirect_uri='+encodeURIComponent('http://localhost:'+server.address().port+'/callback')));
 }else if(args[1]==='status'){
  const grant=fs.existsSync(file)?JSON.parse(fs.readFileSync(file)):{};
- console.log(JSON.stringify({auth_method:grant.refresh_token?'oauth2':'none',has_refresh_token:!!grant.refresh_token,token_valid:grant.refresh_token==='native-refresh',user:grant.refresh_token?'alice@example.com':undefined}));
+ console.log(JSON.stringify({auth_method:grant.refresh_token?'oauth2':'none',has_refresh_token:!!grant.refresh_token,token_valid:grant.refresh_token==='native-refresh',user:grant.refresh_token?'alice@example.com':undefined,scopes:grant.scopes}));
 }else if(args[1]==='logout'){fs.rmSync(file,{force:true});console.log('{}')}
 `
 function context(){
@@ -153,6 +156,31 @@ test('Google status distinguishes a revoked token from an unavailable live check
  await f.binary('gws',`console.log(JSON.stringify({auth_method:'oauth2',has_refresh_token:true,encryption_valid:false}))`)
  await assert.rejects(inspectAccount(),/cannot be decrypted/)
 })
+
+for(const permission of ['readonly','readwrite'])test(`Google ${permission} authorization requests notification access only with read and write`,async t=>{
+ const f=await fixture(t);await f.binary('gws',fakeGoogle)
+ process.env.GOOGLE_TEST_LOG=path.join(f.directory,'gws-calls.jsonl')
+ const {ctx,state}=context();await applyGoogle(ctx)
+ assert.deepEqual(state.flows.map(flow=>flow.key),['account'],'Gmail notifications must not expose another authorization entry')
+ const s=session('google'),original=s.prompt
+ s.prompt=prompt=>{if(prompt.kind==='select'){s.prompts.push(prompt);return permission}return original(prompt)}
+ const root=path.join(process.env.DSH_HOME,'credentials','google-workspace')
+ await authorizeGoogle(s,root)
+ const calls=(await readFile(process.env.GOOGLE_TEST_LOG,'utf8')).trim().split('\n').map(JSON.parse)
+ const logins=calls.filter(args=>args[1]==='login')
+ assert.equal(logins.length,1,'one Google account OAuth flow is sufficient')
+ const requested=logins[0][logins[0].indexOf('--scopes')+1].split(',')
+ if(permission==='readwrite'){
+  for(const scope of gmailEventScopes)assert.ok(requested.includes(scope))
+  assert.ok(requested.includes('https://www.googleapis.com/auth/drive'))
+ }else{
+  assert.equal(requested.length,6,'read-only scopes remain unchanged')
+  assert.ok(requested.every(scope=>scope.endsWith('.readonly')))
+ }
+ assert.equal(s.prompts.filter(prompt=>prompt.kind==='select').length,1)
+ assert.equal(s.prompts.filter(prompt=>prompt.loopback).length,1)
+})
+
 test('callback relay rejects unexpected destinations, mismatched or duplicated state and redirects',async t=>{
  let hits=0
  const server=http.createServer((req,res)=>{hits++;res.writeHead(302,{Location:'http://example.invalid/'});res.end()})

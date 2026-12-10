@@ -37,15 +37,17 @@ Go Bot 读取 [最新 Release 目录](https://github.com/xyc999-ai/go-bot-plugin
   支持 watch/unwatch/list，内部运行 `gh event listen --follow`。每次启用期间最多
   二十个监听，停用或断开账号后停止。不支持命令或事件访问只影响监听，不阻塞
   普通 GitHub 任务，也不改用自建业务轮询。
-- **Gmail**：在 Google Workspace 的「账号与授权」中选择独立的
-  **Gmail notifications**。先在桌面 OAuth 客户端所属项目启用 Gmail API 和
-  Cloud Pub/Sub API。插件从原始客户端 JSON 读取项目，自动创建并命名专用 topic
-  和 Pull subscription，通过上游原生初始化授予 Gmail 发布权限，无需填写
-  资源名称。原生 gws 接收命令需要额外的 Gmail modify、Pub/Sub OAuth scopes，
-  账号还需要创建/管理这些资源及消费订阅的 IAM 权限。权限不足只使这个可选流程
-  失败，不阻塞普通连接或查询。只上报 INBOX 新邮件的元数据及有界 snippet，
-  不监听 Calendar/Drive 或已读/标签变更。断开通知保留账号并停止邮箱 watch；
-  唯一的插件定时器用于 watch 续期，邮件接收交给原生 `+watch`。
+- **Gmail**：在普通 Google 账号入口选择「读写」，统一申请 Gmail modify 和
+  Pub/Sub 权限，不再展示独立的 Gmail 通知授权入口，也无需单独进行 OAuth 授权。
+  「只读」保持原有权限，不开启通知。缺少 Pub/Sub 权限的旧账号需重新选择「读写」
+  授权一次。符合权限要求的账号连接后，插件自动启动原生监听。先在桌面 OAuth
+  客户端所属项目启用 Gmail API 和 Cloud Pub/Sub API；插件从原始客户端 JSON
+  读取项目，自动创建并命名专用 topic 和 Pull subscription，通过上游原生初始化
+  授予 Gmail 发布权限。账号还需要创建/管理这些资源及消费订阅的 IAM 权限。
+  API 或权限不足仅影响通知，不阻塞普通连接或查询。只上报 INBOX 新邮件的元数据
+  及有界 snippet，不监听 Calendar/Drive 或已读/标签变更。停用插件或断开 Google
+  账号后停止本地事件接收及 watch 续期；唯一的插件定时器用于 watch 续期，邮件
+  接收交给原生 `+watch`。
 
 配置依据：[Gmail 推送](https://developers.google.com/workspace/gmail/api/guides/push)、
 [Pub/Sub IAM](https://docs.cloud.google.com/pubsub/docs/access-control)。

@@ -1,6 +1,6 @@
 {
   "name": "@go-bot/plugin-google-workspace",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "type": "module",
   "description": "Use Gmail, Drive, Calendar, Docs, Sheets and Slides with the official gws CLI and upstream Skills.",
   "license": "MIT",

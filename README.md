@@ -79,18 +79,21 @@ background research, which decides whether to notify the user.
   `gh event listen --follow`. Up to 20 watches last for the current activation.
   Disabling/disconnecting stops them. Unsupported CLI or event access affects
   watching only; there is no business polling fallback.
-- **Gmail:** open Google Workspace → Accounts and authorization → **Gmail
-  notifications**. Enable Gmail API and Cloud Pub/Sub API in the project owning
-  your Desktop OAuth client. Complete the separate OAuth flow: current native
-  `gws gmail +watch` requires Gmail modify and Pub/Sub scopes. The plugin reads
-  the project from the original client JSON, automatically names/creates its
-  dedicated topic and pull subscription, and grants Gmail publisher access. The account needs permission to
-  create/manage these resources and consume the subscription. No resource names
-  are requested in the panel. Missing API/permissions fail only optional setup;
-  ordinary Workspace connection and queries remain available. Only new INBOX
-  mail metadata and a bounded snippet are forwarded. Calendar/Drive and label
-  changes are excluded. Disconnecting Gmail notifications stops the mailbox
-  watch while retaining the account. The only plugin timer renews that watch;
+- **Gmail:** connect the Google account with **Read and write**. This includes
+  Gmail modify and Pub/Sub scopes in the ordinary account authorization; there
+  is no separate Gmail notification entry or OAuth flow. Read-only scopes stay
+  unchanged and do not enable notifications. Existing accounts without Pub/Sub
+  access need to authorize the Google account again with Read and write.
+  The native listener starts automatically for compatible accounts. Enable
+  Gmail API and Cloud Pub/Sub API in the project owning your Desktop OAuth
+  client. The plugin reads the project from the original client JSON, creates
+  a dedicated topic and pull subscription, and grants Gmail publisher access.
+  The account needs permission to create/manage these resources and consume
+  the subscription. Missing APIs or permissions affect notifications only;
+  ordinary Workspace access remains available. Only new INBOX mail metadata
+  and a bounded snippet are forwarded; Calendar/Drive and label changes are
+  excluded. Disabling the plugin or disconnecting the Google account stops
+  local reception and watch renewal. The only plugin timer renews that watch;
   event reception is handled by native `+watch`.
 
 See [Gmail push setup](https://developers.google.com/workspace/gmail/api/guides/push)
